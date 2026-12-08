@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>La Chiamata</title>
+<meta name="claude:search" content="Falešný příchozí hovor do hry ve stylu mafiánské operace. Na otočném číselníku jako u trezoru nastavíš minuty, telefon přejde do černého kapesního režimu a po doběhnutí zazvoní a ukáže obrazovku příchozího hovoru. Po přijetí běží počítadlo hovoru a v pozadí tiše mumlá hlas. Tmavý noir vzhled se zlatými a rudými akcenty.">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,600;0,6..96,800;1,6..96,500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: šeptaný rozkaz od Dona — krátce, tajemně, česky.
+   IDEA: trezorový číselník a zapečetěná složka „Operace“.
+   PICTURE: velký mosazný číselník trezoru, rudý oblouk odpočtu.
+   COLOUR and TYPE: černá a tabák, zlatá mosaz, rudá pečeť; Bodoni Moda + systémové Roboto.
+   LAYOUT: jeden sloupec na telefon: titul, číselník, předvolby, start. Hovorové obrazovky věrně jako Android. */
+:root{color-scheme:dark;--bg:#0a0807;--ink:#efe4cc;--dim:#a99a7d;--gold:#c9a24a;--gold2:#ecd38f;--red:#b3141c;--safe:env(safe-area-inset-top,0px);--safeb:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;background:#000;color:var(--ink);overscroll-behavior:none;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+body{font:16px/1.5 Roboto,"Google Sans",system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--gold2);outline-offset:3px}
+.scr{position:fixed;inset:0;display:none;flex-direction:column;align-items:center}
+.scr.on{display:flex}
+
+/* ---------- Home: operace ---------- */
+#home{background:radial-gradient(120% 70% at 50% 18%,#2a1d12 0%,#140e0a 45%,#050404 100%);overflow-y:auto;padding:calc(var(--safe) + 18px) 20px calc(var(--safeb) + 22px);justify-content:flex-start}
+#home::before{content:"";position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(255,255,255,.018) 0 1px,transparent 1px 3px);mix-blend-mode:overlay}
+.wrap{width:100%;max-width:420px;display:flex;flex-direction:column;align-items:center;gap:14px;position:relative}
+.head{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.file{font-size:13px;color:var(--dim);letter-spacing:.02em}
+.stamp{border:2px solid var(--red);color:#e0434a;font-weight:700;font-size:13px;padding:3px 9px;border-radius:4px;transform:rotate(-6deg);opacity:.85}
+h1{font-family:"Bodoni Moda",Didot,"Times New Roman",serif;font-weight:800;font-size:clamp(34px,10vw,46px);line-height:1.02;margin:6px 0 0;text-align:center;color:var(--gold2);text-wrap:balance;text-shadow:0 2px 0 #000,0 0 30px rgba(201,162,74,.25)}
+h1 em{font-weight:500;color:var(--ink);font-size:.55em;display:block;margin-top:4px}
+.lede{margin:0;text-align:center;color:var(--dim);max-width:30ch}
+#dialbox{position:relative;width:min(84vw,340px);aspect-ratio:1;margin:4px 0;touch-action:none;cursor:grab}
+#dial{width:100%;height:100%;display:block;filter:drop-shadow(0 18px 30px rgba(0,0,0,.7))}
+#dialbox:focus-visible{outline:2px solid var(--gold2);outline-offset:6px;border-radius:50%}
+.readout{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}
+.readout b{font-family:"Bodoni Moda",Didot,serif;font-size:clamp(52px,17vw,72px);line-height:1;color:var(--gold2);font-weight:800}
+.readout span{font-size:14px;color:var(--dim);margin-top:2px}
+.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.chips button{min-width:52px;height:44px;border-radius:22px;border:1px solid rgba(201,162,74,.45);background:rgba(20,14,10,.7);color:var(--ink);font-size:15px}
+.chips button[aria-pressed=true]{background:var(--gold);color:#1a1209;border-color:var(--gold);font-weight:700}
+.go{width:100%;height:60px;border:0;border-radius:14px;background:linear-gradient(180deg,#e2c476,#b58a33);color:#1a1209;font-weight:800;font-size:19px;box-shadow:0 1px 0 #f6e3a6 inset,0 10px 24px rgba(0,0,0,.55)}
+.go:active{transform:translateY(1px)}
+.ghost{width:100%;height:48px;border-radius:12px;border:1px solid rgba(239,228,204,.18);background:transparent;color:var(--dim);font-size:15px}
+.brief{width:100%;background:rgba(0,0,0,.35);border:1px solid rgba(201,162,74,.22);border-radius:12px;padding:12px 14px;font-size:14px;color:var(--dim)}
+.brief b{color:var(--ink);font-weight:600}
+.brief ol{margin:6px 0 0;padding-left:20px}.brief li{margin:3px 0}
+.warn{color:#f0a0a0}
+#log{min-height:22px;font-size:15px;color:var(--gold2);text-align:center}
+#log:empty{display:none}
+
+/* ---------- Kapesní režim ---------- */
+#pocket{background:#000;cursor:none}
+#hint{position:absolute;left:24px;right:24px;top:40%;text-align:center;color:#6d5f47;font-size:15px;transition:opacity 1.2s}
+#hint.gone{opacity:0}
+#peek{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#000;color:#8a7a5c}
+#peek.on{display:flex}
+#peek b{font-size:44px;color:#b89a5a;font-weight:400;font-variant-numeric:tabular-nums}
+#peek .row{display:flex;gap:12px}
+#peek button{height:48px;padding:0 18px;border-radius:24px;border:1px solid #3a3023;background:#0c0a08;color:#b9a782;font-size:15px}
+#peek button.kill{border-color:#5a1a1d;color:#e0767b}
+
+/* ---------- Příchozí / probíhající hovor (věrně Android) ---------- */
+.call{background:linear-gradient(180deg,#22262c 0%,#15181c 55%,#0c0d10 100%);color:#e8eaed;padding:calc(var(--safe) + 9vh) 24px calc(var(--safeb) + 7vh);font-family:Roboto,"Google Sans",system-ui,sans-serif}
+.call .lbl{font-size:15px;color:#bdc1c6}
+.call .who{font-size:clamp(28px,8.4vw,36px);font-weight:400;text-align:center;line-height:1.2;margin:10px 0 4px;text-wrap:balance}
+.call .sub{font-size:16px;color:#bdc1c6;font-variant-numeric:tabular-nums}
+.ava{width:112px;height:112px;border-radius:50%;background:#5f6368;display:grid;place-items:center;margin-top:7vh}
+.ava svg{width:64px;height:64px;fill:#e8eaed}
+.sp{flex:1}
+.duo{width:100%;max-width:340px;display:flex;justify-content:space-between}
+.act{display:flex;flex-direction:column;align-items:center;gap:10px;background:none;border:0;font-size:14px;color:#e8eaed}
+.act i{width:72px;height:72px;border-radius:50%;display:grid;place-items:center}
+.act svg{width:32px;height:32px;fill:#fff}
+.red i{background:#e94235}.green i{background:#34a853}
+.green i{animation:pulse 1.6s infinite}
+.red svg{transform:rotate(135deg)}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(52,168,83,.55)}70%{box-shadow:0 0 0 22px rgba(52,168,83,0)}100%{box-shadow:0 0 0 0 rgba(52,168,83,0)}}
+#call .ava{width:84px;height:84px;margin-top:5vh}#call .ava svg{width:48px;height:48px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px 10px;width:100%;max-width:340px;margin-top:auto}
+.grid button{display:flex;flex-direction:column;align-items:center;gap:8px;background:none;border:0;color:#e8eaed;font-size:13px}
+.grid i{width:60px;height:60px;border-radius:50%;background:#3c4043;display:grid;place-items:center}
+.grid svg{width:26px;height:26px;fill:#e8eaed}
+.grid button[aria-pressed=true] i{background:#a8c7fa}.grid button[aria-pressed=true] svg{fill:#062e6f}
+#call .red{margin-top:34px}
+#ended .sub{color:#e94235}
+@media (prefers-reduced-motion:reduce){.green i{animation:none}#hint{transition:none}}
+</style>
+</head>
+<body>
+
+<!-- ============ HOME ============ -->
+<section id="home" class="scr on">
+  <div class="wrap">
+    <div class="head"><span class="file">Spis č. 41 · Rodina</span><span class="stamp">Přísně tajné</span></div>
+    <h1>Operace Tichý telefon<em>Kontakt se ozve sám</em></h1>
+    <p class="lede">Otoč číselníkem trezoru a nastav, za kolik minut ti Kontakt zavolá.</p>
+
+    <div id="dialbox" role="slider" tabindex="0" aria-label="Za kolik minut zazvoní" aria-valuemin="1" aria-valuemax="60" aria-valuenow="8">
+      <svg id="dial" viewBox="-160 -160 320 320" aria-hidden="true"></svg>
+      <div class="readout"><b id="mins">8</b><span id="minl">minut</span></div>
+    </div>
+
+    <div class="chips" id="chips"></div>
+    <button class="go" id="go">Zahájit operaci</button>
+    <button class="ghost" id="test">Zkušební hovor za 5 s</button>
+    <div id="log" role="status"></div>
+
+    <div class="brief">
+      <b>Instrukce pro agenta</b>
+      <ol>
+        <li>Zmáčkni <b>Zahájit operaci</b>. Obrazovka zčerná, ale zůstane zapnutá.</li>
+        <li><b>Nezhasínej</b> telefon tlačítkem. Jen ho dej do kapsy.</li>
+        <li>Hlasitost <b>médií</b> nahoru, ať zvonění slyšíš.</li>
+        <li>Čas zkontroluješ dlouhým podržením prstu na černé obrazovce.</li>
+      </ol>
+      <div id="support"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ KAPESNÍ REŽIM ============ -->
+<section id="pocket" class="scr" aria-label="Kapesní režim">
+  <div id="hint">Operace běží. Dej telefon do kapsy.</div>
+  <div id="peek">
+    <span>Kontakt se ozve za</span>
+    <b id="left">00:00</b>
+    <div class="row"><button id="resume">Pokračovat</button><button id="abort" class="kill">Zrušit operaci</button></div>
+  </div>
+</section>
+
+<!-- ============ PŘÍCHOZÍ HOVOR ============ -->
+<section id="ring" class="scr call" aria-label="Příchozí hovor">
+  <span class="lbl">Příchozí hovor</span>
+  <div class="who">Lokální síť – neznámé číslo</div>
+  <div class="ava"><svg viewBox="0 0 24 24"><use href="#i-person"/></svg></div>
+  <div class="sp"></div>
+  <div class="duo">
+    <button class="act red" id="decline"><i><svg viewBox="0 0 24 24"><use href="#i-phone"/></svg></i>Odmítnout</button>
+    <button class="act green" id="answer"><i><svg viewBox="0 0 24 24"><use href="#i-phone"/></svg></i>Přijmout</button>
+  </div>
+</section>
+
+<!-- ============ PROBÍHAJÍCÍ HOVOR ============ -->
+<section id="call" class="scr call" aria-label="Probíhající hovor">
+  <div class="who">Lokální síť – neznámé číslo</div>
+  <div class="sub" id="dur">00:00</div>
+  <div class="ava"><svg viewBox="0 0 24 24"><use href="#i-person"/></svg></div>
+  <div class="grid">
+    <button data-t><i><svg viewBox="0 0 24 24"><use href="#i-pad"/></svg></i>Klávesnice</button>
+    <button data-t id="mute"><i><svg viewBox="0 0 24 24"><use href="#i-mic"/></svg></i>Ztlumit</button>
+    <button data-t id="spk"><i><svg viewBox="0 0 24 24"><use href="#i-spk"/></svg></i>Reproduktor</button>
+    <button><i><svg viewBox="0 0 24 24"><use href="#i-add"/></svg></i>Přidat hovor</button>
+    <button data-t><i><svg viewBox="0 0 24 24"><use href="#i-hold"/></svg></i>Podržet</button>
+    <button><i><svg viewBox="0 0 24 24"><use href="#i-video"/></svg></i>Videohovor</button>
+  </div>
+  <button class="act red" id="hang"><i><svg viewBox="0 0 24 24"><use href="#i-phone"/></svg></i></button>
+</section>
+
+<!-- ============ UKONČENO ============ -->
+<section id="ended" class="scr call" aria-label="Hovor ukončen">
+  <div class="who">Lokální síť – neznámé číslo</div>
+  <div class="sub" id="edur">Hovor ukončen</div>
+  <div class="ava"><svg viewBox="0 0 24 24"><use href="#i-person"/></svg></div>
+</section>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-person" viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></symbol>
+  <symbol id="i-pad" viewBox="0 0 24 24"><g><circle cx="6" cy="4" r="2"/><circle cx="12" cy="4" r="2"/><circle cx="18" cy="4" r="2"/><circle cx="6" cy="10" r="2"/><circle cx="12" cy="10" r="2"/><circle cx="18" cy="10" r="2"/><circle cx="6" cy="16" r="2"/><circle cx="12" cy="16" r="2"/><circle cx="18" cy="16" r="2"/><circle cx="12" cy="22" r="2"/></g></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.48 6-3.3 6-6.72h-1.7z"/></symbol>
+  <symbol id="i-spk" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></symbol>
+  <symbol id="i-add" viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></symbol>
+  <symbol id="i-hold" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></symbol>
+  <symbol id="i-video" viewBox="0 0 24 24"><path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z"/></symbol>
+</svg>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const RING_SEC = 45;            // jak dlouho zvoní, než je hovor zmeškaný
+const PRESETS = [3, 5, 8, 10, 15];
+const store = { get(k){ try{ return localStorage.getItem(k) }catch(e){ return null } }, set(k,v){ try{ localStorage.setItem(k,v) }catch(e){} } };
+
+let mins = Math.min(60, Math.max(1, +store.get('chiamata-min') || 8));
+let state = 'home', ctx = null, wake = null, wakeOk = false;
+let startedAt = 0, endAt = 0, delaySec = 0, tick = 0, armedAt = 0;
+let ringUrl = null, fbRing = null, vibT = 0, vibStart = 0;
+let callStart = 0, durT = 0, voice = null;
+const ringEl = new Audio(); ringEl.preload = 'auto';
+
+/* ---------- obrazovky ---------- */
+function show(id){ document.querySelectorAll('.scr').forEach(s => s.classList.toggle('on', s.id === id)); state = id; }
+const mmss = s => { s = Math.max(0, Math.round(s)); return String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0'); };
+const plural = n => n === 1 ? 'minuta' : (n >= 2 && n <= 4) ? 'minuty' : 'minut';
+
+/* ---------- číselník trezoru ---------- */
+const svg = $('dial'), NS = 'http://www.w3.org/2000/svg';
+const C = 2 * Math.PI * 146;
+(function buildDial(){
+  let h = `<defs>
+    <radialGradient id="brass" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#f3dc9a"/><stop offset=".45" stop-color="#b8892f"/><stop offset="1" stop-color="#4a3410"/></radialGradient>
+    <radialGradient id="knob" cx="40%" cy="32%" r="75%"><stop offset="0" stop-color="#3a3026"/><stop offset=".6" stop-color="#16110c"/><stop offset="1" stop-color="#050403"/></radialGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6e4a8"/><stop offset="1" stop-color="#5a3f12"/></linearGradient>
+  </defs>
+  <circle r="156" fill="url(#rim)"/>
+  <circle r="150" fill="#0d0a07"/>
+  <circle r="146" fill="none" stroke="#2a2016" stroke-width="7"/>
+  <circle id="arc" r="146" fill="none" stroke="#b3141c" stroke-width="7" stroke-linecap="round" transform="rotate(-90)" stroke-dasharray="0 ${C}"/>`;
+  for (let i = 0; i < 60; i++) {
+    const a = i * 6 * Math.PI / 180, big = i % 5 === 0, r1 = big ? 124 : 131, r2 = 139;
+    h += `<line x1="${(Math.sin(a)*r1).toFixed(1)}" y1="${(-Math.cos(a)*r1).toFixed(1)}" x2="${(Math.sin(a)*r2).toFixed(1)}" y2="${(-Math.cos(a)*r2).toFixed(1)}" stroke="${big ? '#e7cd85' : '#8a6d33'}" stroke-width="${big ? 2.4 : 1.2}"/>`;
+    if (big) h += `<text x="${(Math.sin(a)*110).toFixed(1)}" y="${(-Math.cos(a)*110 + 5).toFixed(1)}" text-anchor="middle" font-size="15" font-family="Bodoni Moda, Didot, serif" font-weight="600" fill="#d9bd73">${i || 60}</text>`;
+  }
+  h += `<g id="knobg"><circle r="94" fill="url(#brass)"/>`;
+  for (let i = 0; i < 36; i++) h += `<rect x="-2.2" y="-95" width="4.4" height="9" rx="1.5" fill="#3b2a0c" opacity=".7" transform="rotate(${i*10})"/>`;
+  h += `<circle r="82" fill="url(#knob)" stroke="#6b4e18" stroke-width="1.5"/>
+    <path d="M0 -96 L7 -82 L-7 -82 Z" fill="#b3141c" stroke="#ffb3b3" stroke-width=".6"/></g>
+  <circle r="66" fill="#0a0806" stroke="#3a2c18"/>`;
+  svg.innerHTML = h;
+})();
+const arc = () => document.getElementById('arc'), knob = () => document.getElementById('knobg');
+
+function setMins(v, buzz){
+  v = Math.min(60, Math.max(1, Math.round(v)));
+  if (v !== mins && buzz && navigator.vibrate) navigator.vibrate(4);
+  mins = v; store.set('chiamata-min', v);
+  $('mins').textContent = v; $('minl').textContent = plural(v);
+  $('dialbox').setAttribute('aria-valuenow', v); $('dialbox').setAttribute('aria-valuetext', v + ' ' + plural(v));
+  arc().setAttribute('stroke-dasharray', `${(v/60*C).toFixed(1)} ${C}`);
+  knob().setAttribute('transform', `rotate(${v*6})`);
+  document.querySelectorAll('#chips button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.m === v));
+}
+$('chips').innerHTML = PRESETS.map(m => `<button data-m="${m}" aria-pressed="false">${m} min</button>`).join('');
+$('chips').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setMins(+b.dataset.m, true); });
+
+const box = $('dialbox');
+let drag = null;
+function angleOf(e){ const r = box.getBoundingClientRect(); const x = e.clientX - r.left - r.width/2, y = e.clientY - r.top - r.height/2; return { a: (Math.atan2(x, -y) * 180 / Math.PI + 360) % 360, d: Math.hypot(x, y) / (r.width/2) }; }
+box.addEventListener('pointerdown', e => { const p = angleOf(e); drag = { last: p.a, acc: mins, moved: 0, start: p }; try { box.setPointerCapture(e.pointerId); } catch(err){} });
+box.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const p = angleOf(e); let d = p.a - drag.last; if (d > 180) d -= 360; if (d < -180) d += 360;
+  drag.last = p.a; drag.moved += Math.abs(d);
+  drag.acc = Math.min(60.4, Math.max(.6, drag.acc + d/6)); setMins(drag.acc, true);
+});
+const endDrag = () => { if (drag && drag.moved < 4 && drag.start.d > .55) setMins(Math.round(drag.start.a/6) || 60, true); drag = null; };
+box.addEventListener('pointerup', endDrag); box.addEventListener('pointercancel', () => drag = null);
+box.addEventListener('keydown', e => {
+  const k = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 5, PageDown: -5 }[e.key];
+  if (k) { e.preventDefault(); setMins(mins + k, true); }
+});
+setMins(mins);
+
+/* ---------- podpora prohlížeče ---------- */
+(function support(){
+  const out = [];
+  if (!('wakeLock' in navigator)) out.push('Tenhle prohlížeč neumí držet obrazovku zapnutou. Nastav si v telefonu delší vypínání displeje (Nastavení → Displej → Časový limit obrazovky).');
+  if (!('vibrate' in navigator)) out.push('Vibrace tu nefungují, telefon bude jen zvonit.');
+  if (window.top !== window) out.push('Appka běží uvnitř jiné stránky, takže vibrace a držení obrazovky můžou být zablokované. Otevři ji přímo z odkazu.');
+  $('support').innerHTML = out.map(t => `<p class="warn">${t}</p>`).join('');
+})();
+
+/* ---------- zvuk ---------- */
+function audio(){
+  if (!ctx) { const A = window.AudioContext || window.webkitAudioContext; if (A) ctx = new A(); }
+  if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
+  return ctx;
+}
+// Klasický zvonek starého telefonu: kladívko 25× za sekundu, rytmus 0,4 s – pauza – 0,4 s – 2 s ticho.
+function ringSample(t){
+  const c = t % 3, on = c < .4 || (c >= .6 && c < 1);
+  if (!on) return 0;
+  const l = c < .4 ? c : c - .6, edge = Math.min(1, l/.01, (.4 - l)/.02);
+  const strike = Math.exp(-((t * 25) % 1) * 6);
+  const s = .55*Math.sin(2*Math.PI*1180*t) + .35*Math.sin(2*Math.PI*1430*t) + .1*Math.sin(2*Math.PI*2360*t);
+  return s * (.35 + .65*strike) * edge * .92;
+}
+// Jeden dlouhý WAV: ticho po dobu odpočtu + zvonění. Hraje dál i při zhasnutém displeji (Android).
+function makeWav(delay, ring){
+  const sr = 8000, n = Math.round((delay + ring) * sr), b = new Uint8Array(44 + n), v = new DataView(b.buffer);
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) b[o+i] = s.charCodeAt(i); };
+  w(0,'RIFF'); v.setUint32(4, 36 + n, true); w(8,'WAVEfmt '); v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,1,true);
+  v.setUint32(24, sr, true); v.setUint32(28, sr, true); v.setUint16(32,1,true); v.setUint16(34,8,true); w(36,'data'); v.setUint32(40, n, true);
+  b.fill(128, 44);
+  const s0 = 44 + Math.round(delay * sr), len = Math.round(ring * sr);
+  for (let i = 0; i < len; i++) b[s0 + i] = Math.max(0, Math.min(255, 128 + Math.round(ringSample(i/sr) * 120)));
+  return new Blob([b], { type: 'audio/wav' });
+}
+function startFallbackRing(){
+  const a = audio(); if (!a) return;
+  const sr = a.sampleRate, buf = a.createBuffer(1, sr * 3, sr), d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = ringSample(i/sr);
+  fbRing = a.createBufferSource(); fbRing.buffer = buf; fbRing.loop = true;
+  const g = a.createGain(); g.gain.value = .9; fbRing.connect(g).connect(a.destination); fbRing.start();
+}
+
+/* ---------- hlas z druhé strany (mumlání) ---------- */
+function startVoice(){
+  const a = audio(); if (!a) return;
+  const out = a.createGain(); out.gain.value = 0; out.connect(a.destination);
+  out.gain.setTargetAtTime(.5, a.currentTime, .3);
+  const hp = a.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 320;
+  const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600;
+  hp.connect(lp).connect(out);
+  const src = a.createOscillator(); src.type = 'sawtooth'; src.frequency.value = 110;
+  const vib = a.createOscillator(), vibG = a.createGain(); vib.frequency.value = 5.3; vibG.gain.value = 2.5; vib.connect(vibG).connect(src.frequency);
+  const env = a.createGain(); env.gain.value = 0; src.connect(env);
+  const f1 = a.createBiquadFilter(), f2 = a.createBiquadFilter(), g2 = a.createGain();
+  f1.type = f2.type = 'bandpass'; f1.Q.value = 7; f2.Q.value = 9; g2.gain.value = .55;
+  env.connect(f1).connect(hp); env.connect(f2).connect(g2).connect(hp);
+  const nb = a.createBuffer(1, a.sampleRate * 2, a.sampleRate), nd = nb.getChannelData(0);
+  for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+  const noise = a.createBufferSource(); noise.buffer = nb; noise.loop = true;
+  const cons = a.createGain(); cons.gain.value = 0; const ch = a.createBiquadFilter(); ch.type = 'highpass'; ch.frequency.value = 2200;
+  noise.connect(ch).connect(cons).connect(hp);
+  const hiss = a.createGain(); hiss.gain.value = .012; noise.connect(hiss).connect(lp);
+  src.start(); vib.start(); noise.start();
+  const V = [[750,1200],[500,1850],[320,2250],[480,900],[360,820],[620,1650]];
+  const R = (x, y) => x + Math.random() * (y - x);
+  let timer = 0, base = R(100, 125);
+  function phrase(){
+    let t = a.currentTime + .05;
+    const n = Math.floor(R(3, 11)), f0 = base * R(.95, 1.12);
+    for (let i = 0; i < n; i++) {
+      const d = R(.11, .27), [F1, F2] = V[Math.floor(Math.random() * V.length)];
+      if (Math.random() < .55) { cons.gain.setValueAtTime(0, t); cons.gain.linearRampToValueAtTime(R(.05, .12), t + .015); cons.gain.linearRampToValueAtTime(0, t + R(.03, .07)); }
+      src.frequency.setTargetAtTime(f0 * (1 - .18 * i / n) * R(.94, 1.06), t, .04);
+      f1.frequency.setTargetAtTime(F1 * R(.9, 1.1), t, .03); f2.frequency.setTargetAtTime(F2 * R(.9, 1.1), t, .03);
+      env.gain.setTargetAtTime(R(.55, 1), t + .02, .025); env.gain.setTargetAtTime(R(.08, .25), t + d * .8, .03);
+      t += d;
+    }
+    env.gain.setTargetAtTime(0, t, .05);
+    const pause = Math.random() < .2 ? R(2, 4.5) : R(.25, 1.2);
+    timer = setTimeout(phrase, (t - a.currentTime + pause) * 1000);
+  }
+  phrase();
+  voice = {
+    out,
+    stop(){ clearTimeout(timer); out.gain.setTargetAtTime(0, a.currentTime, .05); setTimeout(() => { try { src.stop(); vib.stop(); noise.stop(); out.disconnect(); } catch(e){} }, 300); }
+  };
+}
+
+/* ---------- displej a vibrace ---------- */
+async function lockWake(){ try { wake = await navigator.wakeLock.request('screen'); wakeOk = true; } catch(e) { wakeOk = false; } }
+function unlockWake(){ try { wake && wake.release(); } catch(e){} wake = null; }
+function goFull(){ try { const p = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen({ navigationUI: 'hide' }); p && p.catch(() => {}); } catch(e){} }
+function exitFull(){ try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch(e){} }
+function startVibes(){
+  if (!navigator.vibrate) return;
+  const pat = [400, 200, 400];
+  const go = () => { navigator.vibrate(pat); vibT = setInterval(() => navigator.vibrate(pat), 3000); };
+  const into = (Date.now() - endAt) / 1000;               // srovnat s rytmem zvonění
+  vibStart = setTimeout(go, ((3 - (into % 3)) % 3) * 1000);
+}
+
+/* ---------- průběh operace ---------- */
+async function startOp(sec){
+  audio(); goFull();
+  if (ringUrl) URL.revokeObjectURL(ringUrl);
+  ringUrl = URL.createObjectURL(makeWav(sec, RING_SEC));
+  ringEl.src = ringUrl; ringEl.currentTime = 0; ringEl.play().catch(() => {});
+  delaySec = sec; startedAt = Date.now(); endAt = startedAt + sec * 1000;
+  $('peek').classList.remove('on'); $('hint').classList.remove('gone');
+  $('hint').textContent = 'Operace běží. Dej telefon do kapsy.';
+  show('pocket');
+  await lockWake();
+  if (!wakeOk && 'wakeLock' in navigator) $('hint').textContent = 'Pozor: obrazovku se nepodařilo udržet zapnutou. Nezamykej telefon.';
+  setTimeout(() => $('hint').classList.add('gone'), wakeOk ? 2500 : 6000);
+  clearInterval(tick); tick = setInterval(check, 250);
+}
+function check(){
+  if (state === 'pocket') {
+    if (Date.now() >= endAt) incoming();
+    else if ($('peek').classList.contains('on')) $('left').textContent = mmss((endAt - Date.now()) / 1000);
+  } else if (state === 'ring' && Date.now() - endAt > RING_SEC * 1000) {
+    stopRing(); finish('Kontakt se nedovolal. Zmeškaný hovor.');
+  }
+}
+function incoming(){
+  show('ring'); armedAt = Date.now() + 900;
+  const pos = (Date.now() - startedAt) / 1000;
+  if (ringEl.paused || Math.abs(ringEl.currentTime - pos) > 2.5) { ringEl.pause(); startFallbackRing(); }
+  startVibes();
+}
+function stopRing(){
+  ringEl.pause();
+  if (fbRing) { try { fbRing.stop(); } catch(e){} fbRing = null; }
+  clearTimeout(vibStart); clearInterval(vibT); navigator.vibrate && navigator.vibrate(0);
+}
+function finish(msg){
+  clearInterval(tick); clearInterval(durT); unlockWake(); exitFull();
+  if (voice) { voice.stop(); voice = null; }
+  $('log').textContent = msg; show('home');
+}
+
+$('go').addEventListener('click', () => startOp(mins * 60));
+$('test').addEventListener('click', () => startOp(5));
+
+// kapesní režim: dlouhé podržení ukáže zbývající čas
+let holdT = 0;
+$('pocket').addEventListener('pointerdown', e => { if (!$('peek').classList.contains('on')) holdT = setTimeout(() => { $('left').textContent = mmss((endAt - Date.now()) / 1000); $('abort').textContent = 'Zrušit operaci'; $('peek').classList.add('on'); }, 1200); });
+['pointerup', 'pointercancel', 'pointerleave'].forEach(t => $('pocket').addEventListener(t, () => clearTimeout(holdT)));
+$('resume').addEventListener('click', () => $('peek').classList.remove('on'));
+$('abort').addEventListener('click', () => {
+  if ($('abort').textContent !== 'Opravdu zrušit?') { $('abort').textContent = 'Opravdu zrušit?'; return; }
+  stopRing(); finish('Operace zrušena.');
+});
+
+$('decline').addEventListener('click', () => { if (Date.now() < armedAt) return; stopRing(); finish('Kontakt odmítnut.'); });
+$('answer').addEventListener('click', () => {
+  if (Date.now() < armedAt) return;
+  stopRing(); audio();
+  document.querySelectorAll('#call [aria-pressed]').forEach(b => b.setAttribute('aria-pressed', 'false'));
+  show('call'); callStart = Date.now(); $('dur').textContent = '00:00';
+  durT = setInterval(() => $('dur').textContent = mmss((Date.now() - callStart) / 1000), 500);
+  startVoice();
+});
+document.querySelectorAll('#call [data-t]').forEach(b => { b.setAttribute('aria-pressed', 'false'); b.addEventListener('click', () => {
+  const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on);
+  if (b.id === 'spk' && voice && ctx) voice.out.gain.setTargetAtTime(on ? 1.6 : .5, ctx.currentTime, .1);
+}); });
+$('hang').addEventListener('click', () => {
+  const d = mmss((Date.now() - callStart) / 1000);
+  clearInterval(durT); if (voice) { voice.stop(); voice = null; }
+  $('edur').textContent = 'Hovor ukončen · ' + d; show('ended');
+  setTimeout(() => finish('Kontakt navázán. Hovor trval ' + d + '.'), 1800);
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  if (['pocket', 'ring', 'call'].includes(state)) lockWake();
+  if (state === 'pocket' && Date.now() >= endAt) check();
+});
+
+if ('serviceWorker' in navigator && location.protocol === 'https:' && window.top === window) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
