@@ -57,7 +57,7 @@ h1 em{font-weight:500;color:var(--ink);font-size:.55em;display:block;margin-top:
 #log:empty{display:none}
 
 /* ---------- Kapesní režim ---------- */
-#pocket{background:#000;cursor:none}
+#pocket,#off{background:#000;cursor:none}
 #hint{position:absolute;left:24px;right:24px;top:40%;text-align:center;color:#6d5f47;font-size:15px;transition:opacity 1.2s}
 #hint.gone{opacity:0}
 #peek{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#000;color:#8a7a5c}
@@ -116,10 +116,11 @@ h1 em{font-weight:500;color:var(--ink);font-size:.55em;display:block;margin-top:
     <div class="brief">
       <b>Instrukce pro agenta</b>
       <ol>
-        <li>Zmáčkni <b>Zahájit operaci</b>. Obrazovka zčerná, ale zůstane zapnutá.</li>
-        <li><b>Nezhasínej</b> telefon tlačítkem. Jen ho dej do kapsy.</li>
-        <li>Hlasitost <b>médií</b> nahoru, ať zvonění slyšíš.</li>
-        <li>Čas zkontroluješ dlouhým podržením prstu na černé obrazovce.</li>
+        <li>Zmáčkni <b>Zahájit operaci</b> a poprvé <b>povol oznámení</b>.</li>
+        <li>Telefon můžeš <b>zhasnout tlačítkem</b> a dát do kapsy. Zazvoní a zavibruje, hovor naskočí po odemčení.</li>
+        <li>Nejvěrohodnější je displej nezhasínat: zůstane černý a hovor se ukáže hned.</li>
+        <li>Hlasitost <b>médií</b> nahoru. Appku nezavírej a nepřepínej.</li>
+        <li>Po típnutí nebo zavěšení se appka sama zavře.</li>
       </ol>
       <div id="support"></div>
     </div>
@@ -170,6 +171,9 @@ h1 em{font-weight:500;color:var(--ink);font-size:.55em;display:block;margin-top:
   <div class="sub" id="edur">Hovor ukončen</div>
   <div class="ava"><svg viewBox="0 0 24 24"><use href="#i-person"/></svg></div>
 </section>
+
+<!-- ============ ZMIZELO (když okno nejde zavřít) ============ -->
+<section id="off" class="scr" aria-label="Konec"></section>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-person" viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></symbol>
@@ -289,7 +293,8 @@ function makeWav(delay, ring){
   const w = (o, s) => { for (let i = 0; i < s.length; i++) b[o+i] = s.charCodeAt(i); };
   w(0,'RIFF'); v.setUint32(4, 36 + n, true); w(8,'WAVEfmt '); v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,1,true);
   v.setUint32(24, sr, true); v.setUint32(28, sr, true); v.setUint16(32,1,true); v.setUint16(34,8,true); w(36,'data'); v.setUint32(40, n, true);
-  b.fill(128, 44);
+  // Místo úplného ticha neslyšitelné vlnění 25 Hz o síle jednoho kroku: Chrome pak stránku při zhasnutém displeji neuspí.
+  for (let i = 0; i < n; i++) b[44 + i] = (i % 320) < 160 ? 129 : 127;
   const s0 = 44 + Math.round(delay * sr), len = Math.round(ring * sr);
   for (let i = 0; i < len; i++) b[s0 + i] = Math.max(0, Math.min(255, 128 + Math.round(ringSample(i/sr) * 120)));
   return new Blob([b], { type: 'audio/wav' });
@@ -361,9 +366,44 @@ function startVibes(){
   vibStart = setTimeout(go, ((3 - (into % 3)) % 3) * 1000);
 }
 
+/* ---------- oznámení pro zhasnutý displej ---------- */
+const CALLER = 'Lokální síť – neznámé číslo';
+let notifT = 0;
+async function swReg(){ try { return navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); } catch(e) { return null; } }
+async function askNotify(){
+  try { if (window.Notification && Notification.permission === 'default') await Notification.requestPermission(); } catch(e){}
+}
+async function notify(){
+  try {
+    if (!window.Notification || Notification.permission !== 'granted') return;
+    const reg = await swReg(); if (!reg) return;
+    await reg.showNotification(CALLER, { body: 'Příchozí hovor', tag: 'chiamata', renotify: true, requireInteraction: true, silent: false, vibrate: [500, 250, 500, 250, 500], icon: 'avatar.png' });
+  } catch(e){}
+}
+async function clearNotes(){ try { const reg = await swReg(); if (reg) (await reg.getNotifications({ tag: 'chiamata' })).forEach(n => n.close()); } catch(e){} }
+function ringHidden(){                                   // displej zhasnutý: každé 4 s znovu oznámení (vibrace + zvuk)
+  clearInterval(notifT); notify();
+  notifT = setInterval(() => { if (state === 'ring' && document.hidden) notify(); }, 4000);
+}
+if ('mediaSession' in navigator) {
+  try {
+    navigator.mediaSession.metadata = new MediaMetadata({ title: 'Lokální síť', artist: 'Neznámé číslo', artwork: [{ src: 'avatar.png', sizes: '192x192', type: 'image/png' }] });
+    navigator.mediaSession.setActionHandler('pause', () => { if (state === 'ring') { stopRing(); vanish(); } else if (state === 'pocket') ringEl.play().catch(() => {}); });
+  } catch(e){}
+}
+// Po típnutí / konci hovoru appka zmizí: zkusí zavřít okno, jinak zůstane jen černá obrazovka a displej sám zhasne.
+function vanish(){
+  clearInterval(tick); clearInterval(durT); clearInterval(notifT); clearNotes(); unlockWake();
+  if (voice) { voice.stop(); voice = null; }
+  ringEl.removeAttribute('src'); ringEl.load();
+  show('off');
+  try { window.close(); } catch(e){}
+}
+
 /* ---------- průběh operace ---------- */
 async function startOp(sec){
   audio(); goFull();
+  if ('vibrate' in navigator) navigator.vibrate(1);
   if (ringUrl) URL.revokeObjectURL(ringUrl);
   ringUrl = URL.createObjectURL(makeWav(sec, RING_SEC));
   ringEl.src = ringUrl; ringEl.currentTime = 0; ringEl.play().catch(() => {});
@@ -372,6 +412,7 @@ async function startOp(sec){
   $('hint').textContent = 'Operace běží. Dej telefon do kapsy.';
   show('pocket');
   await lockWake();
+  await askNotify();
   if (!wakeOk && 'wakeLock' in navigator) $('hint').textContent = 'Pozor: obrazovku se nepodařilo udržet zapnutou. Nezamykej telefon.';
   setTimeout(() => $('hint').classList.add('gone'), wakeOk ? 2500 : 6000);
   clearInterval(tick); tick = setInterval(check, 250);
@@ -381,19 +422,20 @@ function check(){
     if (Date.now() >= endAt) incoming();
     else if ($('peek').classList.contains('on')) $('left').textContent = mmss((endAt - Date.now()) / 1000);
   } else if (state === 'ring' && Date.now() - endAt > RING_SEC * 1000) {
-    stopRing(); finish('Kontakt se nedovolal. Zmeškaný hovor.');
+    stopRing(); vanish();
   }
 }
 function incoming(){
   show('ring'); armedAt = Date.now() + 900;
   const pos = (Date.now() - startedAt) / 1000;
   if (ringEl.paused || Math.abs(ringEl.currentTime - pos) > 2.5) { ringEl.pause(); startFallbackRing(); }
-  startVibes();
+  if (document.hidden) ringHidden(); else startVibes();
 }
 function stopRing(){
   ringEl.pause();
   if (fbRing) { try { fbRing.stop(); } catch(e){} fbRing = null; }
-  clearTimeout(vibStart); clearInterval(vibT); navigator.vibrate && navigator.vibrate(0);
+  clearTimeout(vibStart); clearInterval(vibT); clearInterval(notifT); clearNotes();
+  try { navigator.vibrate && navigator.vibrate(0); } catch(e){}
 }
 function finish(msg){
   clearInterval(tick); clearInterval(durT); unlockWake(); exitFull();
@@ -401,6 +443,7 @@ function finish(msg){
   $('log').textContent = msg; show('home');
 }
 
+$('off').addEventListener('dblclick', () => finish(''));
 $('go').addEventListener('click', () => startOp(mins * 60));
 $('test').addEventListener('click', () => startOp(5));
 
@@ -414,7 +457,7 @@ $('abort').addEventListener('click', () => {
   stopRing(); finish('Operace zrušena.');
 });
 
-$('decline').addEventListener('click', () => { if (Date.now() < armedAt) return; stopRing(); finish('Kontakt odmítnut.'); });
+$('decline').addEventListener('click', () => { if (Date.now() < armedAt) return; stopRing(); vanish(); });
 $('answer').addEventListener('click', () => {
   if (Date.now() < armedAt) return;
   stopRing(); audio();
@@ -431,13 +474,14 @@ $('hang').addEventListener('click', () => {
   const d = mmss((Date.now() - callStart) / 1000);
   clearInterval(durT); if (voice) { voice.stop(); voice = null; }
   $('edur').textContent = 'Hovor ukončen · ' + d; show('ended');
-  setTimeout(() => finish('Kontakt navázán. Hovor trval ' + d + '.'), 1800);
+  setTimeout(vanish, 1500);
 });
 
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
   if (['pocket', 'ring', 'call'].includes(state)) lockWake();
   if (state === 'pocket' && Date.now() >= endAt) check();
+  if (state === 'ring') { clearInterval(notifT); clearNotes(); clearTimeout(vibStart); clearInterval(vibT); startVibes(); }
 });
 
 if ('serviceWorker' in navigator && location.protocol === 'https:' && window.top === window) navigator.serviceWorker.register('sw.js').catch(() => {});
